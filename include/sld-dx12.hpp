@@ -1,10 +1,12 @@
 #ifndef SLD_DX12_HPP
 #define SLD_DX12_HPP
 
-#define WIN32_LEAN_AND_MEAN
+#include <directx/d3d12sdklayers.h>
+#ifndef WIN32_LEAN_AND_MEAN
+#   define WIN32_LEAN_AND_MEAN
+#endif 
 
 #include <Windows.h>
-#include <directx/d3d12.h>
 #include <dxgi1_6.h>
 #include <d3dcompiler.h>
 #include <directx/d3dx12.h>
@@ -18,21 +20,75 @@
 #   define SLD_DX12_API __declspec(dllimport)
 #endif
 
+// source: https://www.3dgep.com/learning-directx-12-1/
+
 namespace sld {
 
-    // source: https://www.3dgep.com/learning-directx-12-1/
-    struct dx12_context {
-        Microsoft::WRL::ComPtr<ID3D12Device2>      device;
-        Microsoft::WRL::ComPtr<ID3D12CommandQueue> command_queue;
+    using dx12_handle            = HANDLE;
+    using dx12_window            = HWND;
+    using dx12_fence             = ID3D12Fence;
+    using dx12_device            = ID3D12Device4; 
+    using dx12_command_queue     = ID3D12CommandQueue; 
+    using dx12_swap_chain        = IDXGISwapChain4;
+    using dx12_resource          = ID3D12Resource;  
+    using dx12_command_list      = ID3D12GraphicsCommandList4;
+    using dx12_command_allocator = ID3D12CommandAllocator;
+    using dx12_descriptor_heap   = ID3D12DescriptorHeap;
+    using dx12_debug             = ID3D12Debug;
+    using dx12_info_queue        = ID3D12InfoQueue;
 
-        u32  num_frames;
-        u32  client_width;
-        u32  client_height;
-        bool use_warp;
-        bool is_initialized;
+    using dx12_b32  = BOOL;
+    using dx12_s16  = INT16;
+    using dx12_s32  = INT32;
+    using dx12_s64  = INT64;
+    using dx12_u16  = UINT16;
+    using dx12_u32  = UINT32;
+    using dx12_u64  = UINT64;
+    using dx12_f32  = FLOAT;
+    using dx12_f64  = DOUBLE;
+    using dx12_void = VOID;
+
+    inline constexpr dx12_u32 DX12_BACK_BUFFER_MIN = 2;
+    inline constexpr dx12_u32 DX12_BACK_BUFFER_MAX = 3;
+
+    struct dx12_context {
+        dx12_device*            device;
+        dx12_command_queue*     command_queue;
+        dx12_swap_chain*        swap_chain;
+        dx12_command_list*      command_list;
+        dx12_descriptor_heap*   rtv_descriptor_heap;
+        dx12_fence*             fence;
+        dx12_resource*          back_buffer_array       [DX12_BACK_BUFFER_MAX];
+        dx12_command_allocator* command_allocator_array [DX12_BACK_BUFFER_MAX];
+        dx12_debug*             debug;
+        dx12_debug*             debug;
+        dx12_handle             fence_event;
+        dx12_u64                fence_value;
+        dx12_u64                frame_fence_value_array [DX12_BACK_BUFFER_MAX];
+        dx12_u32                rtv_descriptor_size;
+        dx12_u32                back_buffer_index;
+        dx12_u32                back_buffer_count;
+        dx12_u32                viewport_x;
+        dx12_u32                viewport_y;
+        dx12_u32                viewport_width;
+        dx12_u32                viewport_height;
+        dx12_b32                use_warp;
+        dx12_b32                is_initialized;
     };
 
-    SLD_DX12_API bool dx12_initialize (dx12_context* ctx);
-};
+    SLD_DX12_API dx12_b32 
+    dx12_initialize(
+        dx12_context*     ctx,
+        const dx12_window window,
+        const dx12_u32    viewport_x,
+        const dx12_u32    viewport_y,
+        const dx12_u32    viewport_width,
+        const dx12_u32    viewport_height,
+        const dx12_u32    back_buffer_count
+    );
+   
+    SLD_DX12_API dx12_b32  dx12_shutdown        (dx12_context* ctx);
+    SLD_DX12_API dx12_void dx12_update_viewport (dx12_context* ctx, const dx12_u32 x, const dx12_u32 y, const dx12_u32 width, const dx12_u32 height);
+}
 
-#endif //SLD_DX12_H
+#endif //SLD_DX12_HPP

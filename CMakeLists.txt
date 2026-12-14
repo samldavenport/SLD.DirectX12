@@ -48,6 +48,9 @@ set_target_properties(sld_dx12 PROPERTIES
     ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
 )
 
+# the library is static, so SLD_DX12_API must expand to nothing
+target_compile_definitions(sld_dx12 PUBLIC SLD_DX12_STATIC)
+
 target_compile_definitions(sld_dx12 PRIVATE
     _HAS_EXCEPTIONS=0
     WIN32_LEAN_AND_MEAN
