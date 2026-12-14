@@ -7,6 +7,11 @@ if(MSVC)
     string(REPLACE "/EHsc" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 endif()
 
+# SLD.Core is a submodule; skip it if a parent project already provides it
+if(NOT TARGET SLD::Core)
+    add_subdirectory(SLD.Core)
+endif()
+
 # d3dx12.h and the newer d3d12 headers come from vcpkg (see vcpkg.json)
 find_package(directx-headers CONFIG REQUIRED)
 
@@ -28,6 +33,7 @@ target_include_directories(sld_dx12
 # sld-dx12.hpp includes the d3d12/dxgi headers, so consumers need them too
 target_link_libraries(sld_dx12
     PUBLIC
+        SLD::Core
         Microsoft::DirectX-Headers
         Microsoft::DirectX-Guids
         d3d12
