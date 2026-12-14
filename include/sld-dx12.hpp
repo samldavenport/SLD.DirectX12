@@ -20,8 +20,7 @@
 
 namespace sld {
 
-    using win32_comptr = Microsoft::WRL::ComPtr<>;
-
+    // source: https://www.3dgep.com/learning-directx-12-1/
     struct dx12_context {
         Microsoft::WRL::ComPtr<ID3D12Device2>      device;
         Microsoft::WRL::ComPtr<ID3D12CommandQueue> command_queue;
