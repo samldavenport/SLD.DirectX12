@@ -1,4 +1,5 @@
 #include "sld-dx12.hpp"
+#include <directx/d3d12.h>
 
 #define SLD_DX12_DLL_EXPORT
 
@@ -14,6 +15,8 @@ namespace sld {
         const dx12_u32    viewport_height,
         const dx12_u32    back_buffer_count
     ) {
+        HRESULT result = 0;
+
 
         // 1.)  check inputs
         assert(ctx);
@@ -24,6 +27,19 @@ namespace sld {
         assert(back_buffer_count <= DX12_BACK_BUFFER_MAX);
 
         // 2.)  enable debug layer for debug builds
+        const bool should_enable_debug = (_DEBUG != 0);
+        if (should_enable_debug) {
+            auto& debug = ctx->debug;
+
+            result = D3D12GetDebugInterface(IID_PPV_ARGS(&debug));
+            if (FAILED(result)) {
+                ctx->error = dx12_error_e_failed_to_get_debug_interface;
+                return(false);
+            } 
+
+            debug->EnableDebugLayer();
+        }
+
         // 3.)  DXGI factory
         // 4.)  Find the adapter
         // 5.)  create device
@@ -35,7 +51,7 @@ namespace sld {
         // 11.) fence and event
         // 12.) initialized = true
 
-        return FALSE;
+        return(FALSE);
     }
    
     SLD_DX12_API dx12_b32

@@ -37,19 +37,25 @@ namespace sld {
     using dx12_debug             = ID3D12Debug;
     using dx12_info_queue        = ID3D12InfoQueue;
 
-    using dx12_b32  = BOOL;
-    using dx12_s16  = INT16;
-    using dx12_s32  = INT32;
-    using dx12_s64  = INT64;
-    using dx12_u16  = UINT16;
-    using dx12_u32  = UINT32;
-    using dx12_u64  = UINT64;
-    using dx12_f32  = FLOAT;
-    using dx12_f64  = DOUBLE;
-    using dx12_void = VOID;
+    using dx12_b32   = BOOL;
+    using dx12_s16   = INT16;
+    using dx12_s32   = INT32;
+    using dx12_s64   = INT64;
+    using dx12_u16   = UINT16;
+    using dx12_u32   = UINT32;
+    using dx12_u64   = UINT64;
+    using dx12_f32   = FLOAT;
+    using dx12_f64   = DOUBLE;
+    using dx12_void  = VOID;
+    using dx12_error = s32;
 
     inline constexpr dx12_u32 DX12_BACK_BUFFER_MIN = 2;
     inline constexpr dx12_u32 DX12_BACK_BUFFER_MAX = 3;
+
+    enum dx12_error_e_ {
+        dx12_error_e_none = 0,
+        dx12_error_e_failed_to_get_debug_interface = -1
+    };
 
     struct dx12_context {
         dx12_device*            device;
@@ -58,12 +64,12 @@ namespace sld {
         dx12_command_list*      command_list;
         dx12_descriptor_heap*   rtv_descriptor_heap;
         dx12_fence*             fence;
-        dx12_resource*          back_buffer_array       [DX12_BACK_BUFFER_MAX];
-        dx12_command_allocator* command_allocator_array [DX12_BACK_BUFFER_MAX];
         dx12_debug*             debug;
-        dx12_debug*             debug;
+        dx12_info_queue*        info_queue;
         dx12_handle             fence_event;
         dx12_u64                fence_value;
+        dx12_resource*          back_buffer_array       [DX12_BACK_BUFFER_MAX];
+        dx12_command_allocator* command_allocator_array [DX12_BACK_BUFFER_MAX];
         dx12_u64                frame_fence_value_array [DX12_BACK_BUFFER_MAX];
         dx12_u32                rtv_descriptor_size;
         dx12_u32                back_buffer_index;
@@ -72,6 +78,7 @@ namespace sld {
         dx12_u32                viewport_y;
         dx12_u32                viewport_width;
         dx12_u32                viewport_height;
+        dx12_error              error;
         dx12_b32                use_warp;
         dx12_b32                is_initialized;
     };
@@ -89,6 +96,8 @@ namespace sld {
    
     SLD_DX12_API dx12_b32  dx12_shutdown        (dx12_context* ctx);
     SLD_DX12_API dx12_void dx12_update_viewport (dx12_context* ctx, const dx12_u32 x, const dx12_u32 y, const dx12_u32 width, const dx12_u32 height);
+
+    
 }
 
 #endif //SLD_DX12_HPP
