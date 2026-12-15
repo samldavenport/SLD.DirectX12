@@ -1,13 +1,30 @@
 #include "sld-dx12.hpp"
 #include "sld.hpp"
 
+
 namespace sld {
-   
+
 #if defined(_DEBUG)
     constexpr bool _is_debug = true;
 #else
     constexpr bool _is_debug = false;
 #endif
+
+    static inline dx12_b32
+    dx12_enum_adptr(
+        IDXGIFactory6*  dxgi_factory,
+        const dx12_u32  index,
+        IDXGIAdapter4** dxgi_adapter
+    ) {
+
+        const HRESULT result = dxgi_factory->EnumAdapterByGpuPreference(
+            index,
+            DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
+            IID_PPV_ARGS(dxgi_adapter)
+        );
+
+        return(SUCCEEDED(result));
+    }
 
     SLD_DX12_API dx12_b32 
     dx12_initialize(
@@ -17,12 +34,12 @@ namespace sld {
         const dx12_u32    viewport_y,
         const dx12_u32    viewport_width,
         const dx12_u32    viewport_height,
-        const dx12_u32    back_buffer_count
-    ) {
+        const dx12_u32    back_buffer_count,
+        const dx12_b32    use_warp) {
 
         HRESULT result = 0;
 
-        // 1.)  check inputs and zero memory
+        // 1.)  check inputs and initialize memory
         assert(ctx);
         assert(window);
         assert(viewport_width    > 0);
@@ -31,6 +48,13 @@ namespace sld {
         assert(back_buffer_count <= DX12_BACK_BUFFER_MAX);
 
         zero_memory((void*)ctx, sizeof(dx12_context));
+        ctx->viewport_x        = viewport_x;
+        ctx->viewport_y        = viewport_y;
+        ctx->viewport_width    = viewport_width;
+        ctx->viewport_height   = viewport_height;
+        ctx->back_buffer_count = back_buffer_count;
+        ctx->use_warp          = use_warp;
+
         dx12_u32 dxgi_factory_flags = 0;
 
         // 2.)  enable debug layer for debug builds
@@ -60,6 +84,48 @@ namespace sld {
         }
 
         // 4.)  Find the adapter
+        IDXGIAdapter4* dxgi_adapter = NULL;
+        if (use_warp) {
+           
+            result = dxgi_factory->EnumWarpAdapter(IID_PPV_ARGS(&dxgi_adapter));
+            if (FAILED(result)) {
+                dxgi_factory->Release();
+                ctx->error = dx12_error_e_failed_to_find_warp_adapter;
+                return(FALSE); 
+            }
+        }
+        else {
+
+            for (
+                dx12_u32 i_adapter = 0;
+                dx12_enum_adptr(dxgi_factory, i_adapter, &dxgi_adapter);
+                ++i_adapter
+            ) {
+
+                DXGI_ADAPTER_DESC3 desc;
+                dxgi_adapter->GetDesc3(&desc);
+
+                // skip software adapters, and check the adapter can make a device
+                // without actually creating one (nullptr out param)
+                const bool is_software = (desc.Flags & DXGI_ADAPTER_FLAG3_SOFTWARE) != 0;
+                if (!is_software && SUCCEEDED(D3D12CreateDevice(
+                        dxgi_adapter, D3D_FEATURE_LEVEL_11_0,
+                        __uuidof(ID3D12Device), nullptr))) {
+                    break;
+                }
+
+                dxgi_adapter->Release();
+                dxgi_adapter = NULL;
+            }
+
+            if (dxgi_adapter == NULL) {
+                dxgi_factory->Release();
+                ctx->error = dx12_error_e_failed_to_find_adapter;
+                return(FALSE);
+            }
+        }
+        assert(dxgi_adapter);
+
         // 5.)  create device
         // 6.)  command queue
         // 7.)  swap chain
@@ -70,6 +136,7 @@ namespace sld {
         // 12.) initialized = true
 
         // release all temporary stuff and return
+        dxgi_adapter->Release();
         dxgi_factory->Release();
         return(TRUE);
     }

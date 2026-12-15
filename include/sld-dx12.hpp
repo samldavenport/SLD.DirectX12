@@ -53,9 +53,11 @@ namespace sld {
     inline constexpr dx12_u32 DX12_BACK_BUFFER_MAX = 3;
 
     enum dx12_error_e_ {
-        dx12_error_e_none                          = 0,
+        dx12_error_e_none                          =  0,
         dx12_error_e_failed_to_get_debug_interface = -1,
-        dx12_error_e_failed_to_create_dxgi_factory = -2
+        dx12_error_e_failed_to_create_dxgi_factory = -2,
+        dx12_error_e_failed_to_find_warp_adapter  = -3,
+        dx12_error_e_failed_to_find_adapter       = -4
     };
 
     struct dx12_context {
@@ -92,7 +94,8 @@ namespace sld {
         const dx12_u32    viewport_y,
         const dx12_u32    viewport_width,
         const dx12_u32    viewport_height,
-        const dx12_u32    back_buffer_count
+        const dx12_u32    back_buffer_count,
+        const dx12_b32    use_warp
     );
    
     SLD_DX12_API dx12_b32  dx12_shutdown        (dx12_context* ctx);
