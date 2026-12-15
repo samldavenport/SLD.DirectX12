@@ -1,12 +1,12 @@
 #ifndef SLD_DX12_HPP
 #define SLD_DX12_HPP
 
-#include <directx/d3d12sdklayers.h>
 #ifndef WIN32_LEAN_AND_MEAN
 #   define WIN32_LEAN_AND_MEAN
 #endif 
 
 #include <Windows.h>
+#include <directx/d3d12sdklayers.h>
 #include <dxgi1_6.h>
 #include <d3dcompiler.h>
 #include <directx/d3dx12.h>
@@ -53,8 +53,9 @@ namespace sld {
     inline constexpr dx12_u32 DX12_BACK_BUFFER_MAX = 3;
 
     enum dx12_error_e_ {
-        dx12_error_e_none = 0,
-        dx12_error_e_failed_to_get_debug_interface = -1
+        dx12_error_e_none                          = 0,
+        dx12_error_e_failed_to_get_debug_interface = -1,
+        dx12_error_e_failed_to_create_dxgi_factory = -2
     };
 
     struct dx12_context {
@@ -83,7 +84,7 @@ namespace sld {
         dx12_b32                is_initialized;
     };
 
-    SLD_DX12_API dx12_b32 
+    SLD_DX12_API dx12_b32
     dx12_initialize(
         dx12_context*     ctx,
         const dx12_window window,
