@@ -1,5 +1,7 @@
 #include "sld-dx12.hpp"
 #include "sld.hpp"
+#include <directx/d3d12.h>
+#include <directx/dxgiformat.h>
 
 
 namespace sld {
@@ -14,8 +16,7 @@ namespace sld {
     dx12_enum_adptr(
         IDXGIFactory6*  dxgi_factory,
         const dx12_u32  index,
-        IDXGIAdapter4** dxgi_adapter
-    ) {
+        IDXGIAdapter4** dxgi_adapter) {
 
         const HRESULT result = dxgi_factory->EnumAdapterByGpuPreference(
             index,
@@ -42,6 +43,7 @@ namespace sld {
         //------------------
         // 1.)  check inputs and initialize memory
         //------------------
+
         assert(ctx);
         assert(window);
         assert(viewport_width    > 0);
@@ -49,7 +51,7 @@ namespace sld {
         assert(back_buffer_count >= DX12_BACK_BUFFER_MIN);
         assert(back_buffer_count <= DX12_BACK_BUFFER_MAX);
 
-        zero_memory((void*)ctx, sizeof(dx12_context));
+        sld_zero_ptr(ctx);
         ctx->viewport_x        = viewport_x;
         ctx->viewport_y        = viewport_y;
         ctx->viewport_width    = viewport_width;
@@ -181,13 +183,91 @@ namespace sld {
         // 6.)  command queue
         //------------------
         
-        //------------------
-        // 7.)  swap chain
-        //------------------
-     
+        D3D12_COMMAND_QUEUE_DESC cmd_queue_desc;
+        sld_zero_struct(cmd_queue_desc);
+        cmd_queue_desc.Type     = D3D12_COMMAND_LIST_TYPE_DIRECT; 
+        cmd_queue_desc.Priority = D3D12_COMMAND_QUEUE_PRIORITY_NORMAL;
+        cmd_queue_desc.Flags    = D3D12_COMMAND_QUEUE_FLAG_NONE;
+        cmd_queue_desc.NodeMask = 0;
+
+        auto& cmd_queue = ctx->command_queue;
+
+        result = device->CreateCommandQueue(
+            &cmd_queue_desc,
+            IID_PPV_ARGS(&cmd_queue)
+        );
+
+        if (FAILED(result)) {
+            ctx->error = dx12_error_e_failed_to_create_command_queue;
+            dxgi_factory->Release();
+            dx12_shutdown(ctx);
+            return(FALSE);
+        }
+
         ////////////////////////////////////////////////
         // OOOOOH WE'RE HALFWAY THERE, WOOOOOAAAH!
         ////////////////////////////////////////////////
+
+        //------------------
+        // 7.)  swap chain
+        //------------------
+      
+        DXGI_SWAP_CHAIN_DESC1 swap_chain_desc;
+        sld_zero_struct(swap_chain_desc);
+        swap_chain_desc.Width       = viewport_width;
+        swap_chain_desc.Height      = viewport_height;
+        swap_chain_desc.Format      = DXGI_FORMAT_R8G8B8A8_UNORM;
+        swap_chain_desc.SampleDesc  = {1,0};
+        swap_chain_desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+        swap_chain_desc.Scaling     = DXGI_SCALING_STRETCH;
+        swap_chain_desc.SwapEffect  = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+        swap_chain_desc.AlphaMode   = DXGI_ALPHA_MODE_UNSPECIFIED;
+        swap_chain_desc.Flags       = 0;
+        swap_chain_desc.BufferCount = ctx->back_buffer_count;
+
+        // NOTE(SLD): CreateSwapChainForHwnd arrived in DXGI 1.2, when
+        // IDXGISwapChain1 was the newest swap chain interface. Once a
+        // COM method ships, Microsoft never changes its signature,
+        // because existing programs depend on it. So newer versions
+        // are reached through QueryInterface instead of new return types.
+        // It's the same pattern as the device and the info queue.
+        IDXGISwapChain1* tmp_swap_chain;
+        
+        // create the swap chain for this window
+        result = dxgi_factory->CreateSwapChainForHwnd(
+            cmd_queue,
+            window,
+            &swap_chain_desc,
+            NULL,
+            NULL,
+            &tmp_swap_chain
+        );
+
+        auto& swap_chain = ctx->swap_chain;
+
+        if (SUCCEEDED(result)) {
+
+            // handle Alt+Enter manually if desired
+            dxgi_factory->MakeWindowAssociation(window, DXGI_MWA_NO_ALT_ENTER);
+       
+            // switch over to our actual swap chain
+            result = tmp_swap_chain->QueryInterface(IID_PPV_ARGS(&swap_chain));
+        
+            // we don't need the tmp swap chain anymore
+            tmp_swap_chain->Release(); 
+        }
+
+        // no matter the result, we don't need the factory anymore
+        dxgi_factory->Release();
+
+        if (FAILED(result)) {
+            ctx->error = dx12_error_e_failed_to_create_swap_chain;
+            dx12_shutdown(ctx);
+            return(FALSE);
+        }
+
+        //last for this step, set the current buffer index
+        ctx->back_buffer_index = swap_chain->GetCurrentBackBufferIndex();
 
         //------------------
         // 8.)  rtv descriptor heap
@@ -209,8 +289,6 @@ namespace sld {
         // 12.) initialized = true
         //------------------
 
-        // release all temporary stuff and return
-        dxgi_factory->Release();
         return(TRUE);
     }
    
@@ -228,16 +306,22 @@ namespace sld {
         //------------------
 
         // cache the pointers 
+        auto& ctx_swap_chain = ctx->swap_chain;
+        auto& ctx_cmd_queue  = ctx->command_queue;
         auto& ctx_info_queue = ctx->info_queue;
         auto& ctx_device     = ctx->device; 
         auto& ctx_debug      = ctx->debug;
       
         // release everything that was initialized, in reverse order
+        if (ctx_swap_chain) ctx_swap_chain->Release();
+        if (ctx_cmd_queue)   ctx_cmd_queue->Release();
         if (ctx_info_queue) ctx_info_queue->Release();
         if (ctx_device)         ctx_device->Release();
         if (ctx_debug)           ctx_debug->Release();
 
         // set pointers and initialization to null
+        ctx_swap_chain      = NULL;
+        ctx_cmd_queue       = NULL;
         ctx_info_queue      = NULL;
         ctx_device          = NULL;
         ctx_debug           = NULL;

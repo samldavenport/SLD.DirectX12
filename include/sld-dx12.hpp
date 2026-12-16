@@ -53,13 +53,15 @@ namespace sld {
     inline constexpr dx12_u32 DX12_BACK_BUFFER_MAX = 3;
 
     enum dx12_error_e_ {
-        dx12_error_e_none                          =  0,
-        dx12_error_e_failed_to_get_debug_interface = -1,
-        dx12_error_e_failed_to_create_dxgi_factory = -2,
-        dx12_error_e_failed_to_find_warp_adapter   = -3,
-        dx12_error_e_failed_to_find_adapter        = -4,
-        dx12_error_e_failed_to_create_device       = -5,
-        dx12_error_e_failed_to_query_device        = -6
+        dx12_error_e_none                           =  0,
+        dx12_error_e_failed_to_get_debug_interface  = -1,
+        dx12_error_e_failed_to_create_dxgi_factory  = -2,
+        dx12_error_e_failed_to_find_warp_adapter    = -3,
+        dx12_error_e_failed_to_find_adapter         = -4,
+        dx12_error_e_failed_to_create_device        = -5,
+        dx12_error_e_failed_to_query_device         = -6,
+        dx12_error_e_failed_to_create_command_queue = -7,
+        dx12_error_e_failed_to_create_swap_chain    = -8
     };
 
     struct dx12_context {
