@@ -12,7 +12,7 @@ namespace sld {
     constexpr bool _is_debug = false;
 #endif
 
-    static inline dx12_b32
+    SLD_DX12_INLINE dx12_b32
     dx12_enum_adptr(
         IDXGIFactory6*  dxgi_factory,
         const dx12_u32  index,
@@ -25,6 +25,34 @@ namespace sld {
         );
 
         return(SUCCEEDED(result));
+    }
+   
+    SLD_DX12_INLINE dx12_b32
+    dx12_create_back_buffer_rtvs(
+        dx12_context* ctx) {
+
+        auto& ctx_rtv_descriptor = ctx->rtv_descriptor_heap;
+        auto& ctx_swap_chain     = ctx->swap_chain; 
+        auto& ctx_device         = ctx->device;
+
+        D3D12_CPU_DESCRIPTOR_HANDLE rtv_handle = ctx_rtv_descriptor->GetCPUDescriptorHandleForHeapStart();
+
+        for (dx12_u32 i_buffer = 0;
+                      i_buffer < ctx->back_buffer_count;
+                    ++i_buffer) {
+
+            auto& back_buffer = ctx->back_buffer_array[i_buffer];
+
+            const HRESULT result = ctx_swap_chain->GetBuffer(i_buffer, IID_PPV_ARGS(&back_buffer));
+            if (FAILED(result)) return(FALSE);
+
+            // NULL desc: the view takes its format from the buffer itself
+            ctx_device->CreateRenderTargetView(back_buffer, NULL, rtv_handle);
+
+            rtv_handle.ptr += ctx->rtv_descriptor_size;
+        }
+
+        return(TRUE);
     }
 
     SLD_DX12_API dx12_b32 
@@ -272,6 +300,36 @@ namespace sld {
         //------------------
         // 8.)  rtv descriptor heap
         //------------------
+        
+        D3D12_DESCRIPTOR_HEAP_DESC descriptor_heap_desc;
+        sld_zero_struct(descriptor_heap_desc);
+        descriptor_heap_desc.NumDescriptors = back_buffer_count;
+        descriptor_heap_desc.Type           = D3D12_DESCRIPTOR_HEAP_TYPE_RTV; 
+
+        auto& rtv_descriptor_heap = ctx->rtv_descriptor_heap;
+
+        result = device->CreateDescriptorHeap(
+            &descriptor_heap_desc,
+            IID_PPV_ARGS(&rtv_descriptor_heap)
+        );
+
+        if (FAILED(result)) {
+            ctx->error = dx12_error_e_failed_to_create_rtv_heap;
+            dx12_shutdown(ctx);
+            return(FALSE);
+        }
+
+        // set the descriptor size
+        ctx->rtv_descriptor_size = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+        assert(ctx->rtv_descriptor_size != 0);
+      
+        // create the buffers
+        const dx12_b32 did_create_buffers = dx12_create_back_buffer_rtvs(ctx);
+        if (!did_create_buffers) {
+            ctx->error = dx12_error_e_failed_to_get_buffer_for_swap_chain;
+            dx12_shutdown(ctx);
+            return(FALSE);
+        }
 
         //------------------
         // 9.)  command allocators
@@ -306,6 +364,8 @@ namespace sld {
         //------------------
 
         // cache the pointers 
+        auto& ctx_buffers    = ctx->back_buffer_array;
+        auto& ctx_desc_heap  = ctx->rtv_descriptor_heap;
         auto& ctx_swap_chain = ctx->swap_chain;
         auto& ctx_cmd_queue  = ctx->command_queue;
         auto& ctx_info_queue = ctx->info_queue;
@@ -313,6 +373,18 @@ namespace sld {
         auto& ctx_debug      = ctx->debug;
       
         // release everything that was initialized, in reverse order
+        for (
+            dx12_u32 i_buffer = 0;
+                     i_buffer < DX12_BACK_BUFFER_MAX;
+                   ++i_buffer) {
+
+            auto& buffer = ctx_buffers[i_buffer];
+            if (buffer) {
+                buffer->Release();
+                buffer = NULL;
+            }
+        }
+        if (ctx_desc_heap)   ctx_desc_heap->Release();
         if (ctx_swap_chain) ctx_swap_chain->Release();
         if (ctx_cmd_queue)   ctx_cmd_queue->Release();
         if (ctx_info_queue) ctx_info_queue->Release();
@@ -320,6 +392,7 @@ namespace sld {
         if (ctx_debug)           ctx_debug->Release();
 
         // set pointers and initialization to null
+        ctx_desc_heap       = NULL;
         ctx_swap_chain      = NULL;
         ctx_cmd_queue       = NULL;
         ctx_info_queue      = NULL;
