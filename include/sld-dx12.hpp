@@ -37,17 +37,17 @@ namespace sld {
     using dx12_debug             = ID3D12Debug;
     using dx12_info_queue        = ID3D12InfoQueue;
 
-    using dx12_b32   = BOOL;
-    using dx12_s16   = INT16;
-    using dx12_s32   = INT32;
-    using dx12_s64   = INT64;
-    using dx12_u16   = UINT16;
-    using dx12_u32   = UINT32;
-    using dx12_u64   = UINT64;
-    using dx12_f32   = FLOAT;
-    using dx12_f64   = DOUBLE;
-    using dx12_void  = VOID;
-    using dx12_error = s32;
+    using dx12_b32       = BOOL;
+    using dx12_s16       = INT16;
+    using dx12_s32       = INT32;
+    using dx12_s64       = INT64;
+    using dx12_u16       = UINT16;
+    using dx12_u32       = UINT32;
+    using dx12_u64       = UINT64;
+    using dx12_f32       = FLOAT;
+    using dx12_f64       = DOUBLE;
+    using dx12_void      = VOID;
+    using dx12_error_s32 = s32;
 
     inline constexpr dx12_u32 DX12_BACK_BUFFER_MIN = 2;
     inline constexpr dx12_u32 DX12_BACK_BUFFER_MAX = 3;
@@ -87,7 +87,7 @@ namespace sld {
         dx12_u32                viewport_y;
         dx12_u32                viewport_width;
         dx12_u32                viewport_height;
-        dx12_error              error;
+        dx12_error_s32          error;
         dx12_b32                use_warp;
         dx12_b32                is_initialized;
     };
