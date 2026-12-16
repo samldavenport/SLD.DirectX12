@@ -39,7 +39,9 @@ namespace sld {
 
         HRESULT result = 0;
 
+        //------------------
         // 1.)  check inputs and initialize memory
+        //------------------
         assert(ctx);
         assert(window);
         assert(viewport_width    > 0);
@@ -54,10 +56,12 @@ namespace sld {
         ctx->viewport_height   = viewport_height;
         ctx->back_buffer_count = back_buffer_count;
         ctx->use_warp          = use_warp;
-
         dx12_u32 dxgi_factory_flags = 0;
 
+        //------------------
         // 2.)  enable debug layer for debug builds
+        //------------------
+
         if (_is_debug) {
             auto& debug = ctx->debug;
 
@@ -73,17 +77,24 @@ namespace sld {
             dxgi_factory_flags |= DXGI_CREATE_FACTORY_DEBUG;
         }
 
+        //------------------
         // 3.) Initialize DXGI factory
-        // it will be released after initialization
+        //------------------
+
+        // the factory will be released after initialization
         // and on any error paths
         IDXGIFactory6* dxgi_factory = NULL;
         result = CreateDXGIFactory2(dxgi_factory_flags, IID_PPV_ARGS(&dxgi_factory));
         if (FAILED(result) || dxgi_factory == NULL) {
             ctx->error = dx12_error_e_failed_to_create_dxgi_factory;
+            dx12_shutdown(ctx);
             return(FALSE);
         }
 
+        //------------------
         // 4.)  Find the adapter
+        //------------------
+
         IDXGIAdapter4* dxgi_adapter = NULL;
         if (use_warp) {
            
@@ -91,11 +102,11 @@ namespace sld {
             if (FAILED(result)) {
                 dxgi_factory->Release();
                 ctx->error = dx12_error_e_failed_to_find_warp_adapter;
+                dx12_shutdown(ctx);
                 return(FALSE); 
             }
         }
         else {
-
             for (
                 dx12_u32 i_adapter = 0;
                 dx12_enum_adptr(dxgi_factory, i_adapter, &dxgi_adapter);
@@ -121,22 +132,80 @@ namespace sld {
             if (dxgi_adapter == NULL) {
                 dxgi_factory->Release();
                 ctx->error = dx12_error_e_failed_to_find_adapter;
+                dx12_shutdown(ctx);
                 return(FALSE);
             }
         }
         assert(dxgi_adapter);
 
+        //------------------
         // 5.)  create device
+        //------------------
+        
+        result = D3D12CreateDevice(
+            dxgi_adapter,
+            D3D_FEATURE_LEVEL_11_0,
+            IID_PPV_ARGS(&ctx->device)
+        );
+        auto& device = ctx->device;
+
+        // whatever the result, we don't need the adapter anymore
+        dxgi_adapter->Release();
+        dxgi_adapter = NULL;
+
+        if (FAILED(result)) {
+            dxgi_factory->Release();
+            ctx->error = dx12_error_e_failed_to_create_device; 
+            dx12_shutdown(ctx);
+            return(FALSE);
+        }
+
+        // set debug breaks for severe messages
+        if (_is_debug) {
+
+            auto& info_queue = ctx->info_queue;
+            result = device->QueryInterface(IID_PPV_ARGS(&info_queue)); 
+            if (FAILED(result)) {
+                dxgi_factory->Release();
+                ctx->error = dx12_error_e_failed_to_query_device;
+                dx12_shutdown(ctx);
+                return(FALSE);
+            }
+
+            info_queue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, TRUE);
+            info_queue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR,      TRUE);
+            info_queue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING,    TRUE);
+        }
+
+        //------------------
         // 6.)  command queue
+        //------------------
+        
+        //------------------
         // 7.)  swap chain
+        //------------------
+        
+        //------------------
         // 8.)  rtv descriptor heap
+        //------------------
+
+        //------------------
         // 9.)  command allocators
+        //------------------
+
+        //------------------
         // 10.) command list
+        //------------------
+
+        //------------------
         // 11.) fence and event
+        //------------------
+
+        //------------------
         // 12.) initialized = true
+        //------------------
 
         // release all temporary stuff and return
-        dxgi_adapter->Release();
         dxgi_factory->Release();
         return(TRUE);
     }
@@ -149,13 +218,28 @@ namespace sld {
 
         // 1.) flush
         // 2.) close fence event
-        // 3.) call Release() on everything in reverse initialization order
 
-        auto& debug = ctx->debug;
-        if (debug) debug->Release();
+        //------------------
+        // 3.) Release resources 
+        //------------------
 
-        zero_memory((void*)ctx, sizeof(dx12_context));
-        return(FALSE);
+        // cache the pointers 
+        auto& ctx_info_queue = ctx->info_queue;
+        auto& ctx_device     = ctx->device; 
+        auto& ctx_debug      = ctx->debug;
+      
+        // release everything that was initialized, in reverse order
+        if (ctx_info_queue) ctx_info_queue->Release();
+        if (ctx_device)         ctx_device->Release();
+        if (ctx_debug)           ctx_debug->Release();
+
+        // set pointers and initialization to null
+        ctx_info_queue      = NULL;
+        ctx_device          = NULL;
+        ctx_debug           = NULL;
+        ctx->is_initialized = FALSE;
+
+        return(TRUE);
     }
 
     SLD_DX12_API dx12_void

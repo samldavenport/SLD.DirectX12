@@ -56,8 +56,10 @@ namespace sld {
         dx12_error_e_none                          =  0,
         dx12_error_e_failed_to_get_debug_interface = -1,
         dx12_error_e_failed_to_create_dxgi_factory = -2,
-        dx12_error_e_failed_to_find_warp_adapter  = -3,
-        dx12_error_e_failed_to_find_adapter       = -4
+        dx12_error_e_failed_to_find_warp_adapter   = -3,
+        dx12_error_e_failed_to_find_adapter        = -4,
+        dx12_error_e_failed_to_create_device       = -5,
+        dx12_error_e_failed_to_query_device        = -6
     };
 
     struct dx12_context {
