@@ -104,10 +104,9 @@ namespace sld {
         const dx12_b32    use_warp
     );
    
-    SLD_DX12_API dx12_b32  dx12_shutdown        (dx12_context* ctx);
-    SLD_DX12_API dx12_void dx12_update_viewport (dx12_context* ctx, const dx12_u32 x, const dx12_u32 y, const dx12_u32 width, const dx12_u32 height);
-
-    
+    SLD_DX12_API dx12_b32  dx12_shutdown             (dx12_context* ctx);
+    SLD_DX12_API dx12_void dx12_update_viewport      (dx12_context* ctx, const dx12_u32 x, const dx12_u32 y, const dx12_u32 width, const dx12_u32 height);
+    SLD_DX12_API dx12_void dx12_set_clear_color_rgba (dx12_context* ctx, const dx12_u32 hex_rgba);
 }
 
 #endif //SLD_DX12_HPP
