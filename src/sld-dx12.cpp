@@ -118,8 +118,6 @@ namespace sld {
 
         assert(ctx);
         assert(window);
-        assert(viewport_width    > 0);
-        assert(viewport_height   > 0);
         assert(back_buffer_count >= DX12_BACK_BUFFER_MIN);
         assert(back_buffer_count <= DX12_BACK_BUFFER_MAX);
 
@@ -575,7 +573,7 @@ namespace sld {
         return(is_valid);
     }
 
-    SLD_DX12_API dx12_void
+    SLD_DX12_API dx12_b32 
     dx12_update_viewport(
         dx12_context*  ctx,
         const dx12_u32 x,
@@ -583,17 +581,18 @@ namespace sld {
         const dx12_u32 width,
         const dx12_u32 height) {
 
-        if (!dx12_validate(ctx)) return;
-        assert(width  != 0);
-        assert(height != 0);
+        if (!dx12_validate(ctx)) return(FALSE);
 
+        ctx->error      = dx12_error_e_none;
         ctx->viewport_x = x;
         ctx->viewport_y = y;
 
         const bool size_changed = (
-            ctx->viewport_width  != width &&
+            ctx->viewport_width  != width ||
             ctx->viewport_height != height
         );
+
+        if (!size_changed) return(TRUE);
 
         ctx->viewport_width  = width;
         ctx->viewport_height = height;
@@ -646,7 +645,7 @@ namespace sld {
 
         if (FAILED(result)) {
             ctx->error = dx12_error_e_failed_to_resize_buffers;
-            return;
+            return(FALSE);
         }
 
         //------------------
@@ -659,6 +658,8 @@ namespace sld {
         if (!did_create_buffers) {
             ctx->error = dx12_error_e_failed_to_get_buffer_for_swap_chain;
         }
+
+        return(ctx->error == dx12_error_e_none);
     }
     
     SLD_DX12_API dx12_void
@@ -679,5 +680,113 @@ namespace sld {
         if (!dx12_validate(ctx)) return;
 
         ctx->clear_color = color_f32;
+    }
+
+    SLD_DX12_API dx12_b32
+    dx12_render_frame(
+        dx12_context* ctx) {
+
+        if (!dx12_validate(ctx)) return(FALSE);
+        ctx->error = dx12_error_e_none;
+
+        // cache the pointers
+        auto& ctx_cmd_queue    = ctx->command_queue;
+        auto& ctx_cmd_list     = ctx->command_list;
+        auto& ctx_swap_chain   = ctx->swap_chain;
+        auto& ctx_rtv_heap     = ctx->rtv_descriptor_heap;
+        auto& ctx_allocators   = ctx->command_allocator_array;
+        auto& ctx_buffers      = ctx->back_buffer_array;
+        auto& ctx_fence_values = ctx->frame_fence_value_array;
+
+        const dx12_u32 frame_index = ctx->back_buffer_index;
+        auto&          allocator   = ctx_allocators [frame_index];
+        auto&          back_buffer = ctx_buffers    [frame_index];
+
+        //------------------
+        // 1.) wait until the gpu is done with this frame's last use
+        //------------------
+
+        dx12_wait_for_fence_value(ctx, ctx_fence_values[frame_index]);
+
+        //------------------
+        // 2.) reset the allocator and point the list at it
+        //------------------
+
+        allocator->Reset();
+        ctx_cmd_list->Reset(allocator, NULL);
+
+        //------------------
+        // 3.) present -> render target
+        //------------------
+
+        const D3D12_RESOURCE_BARRIER to_render_target = CD3DX12_RESOURCE_BARRIER::Transition(
+            back_buffer,
+            D3D12_RESOURCE_STATE_PRESENT,
+            D3D12_RESOURCE_STATE_RENDER_TARGET);
+
+        ctx_cmd_list->ResourceBarrier(1, &to_render_target);
+
+        //------------------
+        // 4.) clear
+        //------------------
+
+        // this frame's rtv is at slot frame_index in the heap
+        D3D12_CPU_DESCRIPTOR_HANDLE rtv_handle = ctx_rtv_heap->GetCPUDescriptorHandleForHeapStart();
+        rtv_handle.ptr += (SIZE_T)frame_index * ctx->rtv_descriptor_size;
+
+        ctx_cmd_list->ClearRenderTargetView(
+            rtv_handle,
+            (FLOAT*)&ctx->clear_color,
+            0,
+            NULL
+        );
+
+        //------------------
+        // 5.) render target -> present
+        //------------------
+
+        const D3D12_RESOURCE_BARRIER to_present = CD3DX12_RESOURCE_BARRIER::Transition(
+            back_buffer,
+            D3D12_RESOURCE_STATE_RENDER_TARGET,
+            D3D12_RESOURCE_STATE_PRESENT);
+
+        ctx_cmd_list->ResourceBarrier(1, &to_present);
+
+        //------------------
+        // 6.) close and submit
+        //------------------
+
+        HRESULT result = ctx_cmd_list->Close();
+        if (FAILED(result)) {
+            ctx->error = dx12_error_e_failed_to_close_command_list;
+            return(FALSE);
+        }
+
+        ID3D12CommandList* cmd_lists[] = { ctx_cmd_list };
+        ctx_cmd_queue->ExecuteCommandLists(1, cmd_lists);
+
+        // remember when the gpu will be done with this frame's allocator and buffer
+        ctx_fence_values[frame_index] = dx12_signal_fence(ctx);
+
+        //------------------
+        // 7.) present and move to the next back buffer
+        //------------------
+
+        // sync interval 1: wait for vsync
+        result = ctx_swap_chain->Present(1, 0);
+        if (FAILED(result)) {
+            const bool device_lost =
+                (result == DXGI_ERROR_DEVICE_REMOVED) ||
+                (result == DXGI_ERROR_DEVICE_RESET);
+
+            ctx->error = device_lost
+                ? dx12_error_e_device_removed
+                : dx12_error_e_failed_to_present;
+            return(FALSE);
+        }
+
+        ctx->back_buffer_index = ctx_swap_chain->GetCurrentBackBufferIndex();
+
+        return(ctx->error == dx12_error_e_none);
     }
 }

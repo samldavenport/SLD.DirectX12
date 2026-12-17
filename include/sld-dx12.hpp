@@ -72,7 +72,10 @@ namespace sld {
         dx12_error_e_failed_to_create_command_list       = -13,
         dx12_error_e_failed_to_create_fence              = -14,
         dx12_error_e_failed_to_create_fence_event        = -15,
-        dx12_error_e_failed_to_resize_buffers            = -16
+        dx12_error_e_failed_to_resize_buffers            = -16,
+        dx12_error_e_failed_to_close_command_list        = -17,
+        dx12_error_e_failed_to_present                   = -18,
+        dx12_error_e_device_removed                      = -19
     };
 
     struct dx12_context {
@@ -116,9 +119,10 @@ namespace sld {
 
     SLD_DX12_API dx12_b32  dx12_shutdown            (dx12_context* ctx);
     SLD_DX12_API dx12_b32  dx12_validate            (dx12_context* ctx);
-    SLD_DX12_API dx12_void dx12_update_viewport     (dx12_context* ctx, const dx12_u32 x, const dx12_u32 y, const dx12_u32 width, const dx12_u32 height);
+    SLD_DX12_API dx12_b32  dx12_update_viewport     (dx12_context* ctx, const dx12_u32 x, const dx12_u32 y, const dx12_u32 width, const dx12_u32 height);
     SLD_DX12_API dx12_void dx12_set_clear_color_u32 (dx12_context* ctx, const dx12_color_u32 hex_rgba);
     SLD_DX12_API dx12_void dx12_set_clear_color_f32 (dx12_context* ctx, const f32 r, const f32 g, const f32 b, const f32 a);
+    SLD_DX12_API dx12_b32  dx12_render_frame        (dx12_context* ctx);
 }
 
 #endif //SLD_DX12_HPP
