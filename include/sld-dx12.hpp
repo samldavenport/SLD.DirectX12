@@ -49,26 +49,30 @@ namespace sld {
     using dx12_f64       = DOUBLE;
     using dx12_void      = VOID;
     using dx12_error_s32 = s32;
+    using dx12_color_f32 = color_rgba_f32;
+    using dx12_color_u32 = color_rgba_u32;
 
     inline constexpr dx12_u32 DX12_BACK_BUFFER_MIN = 2;
     inline constexpr dx12_u32 DX12_BACK_BUFFER_MAX = 3;
 
     enum dx12_error_e_ {
         dx12_error_e_none                                =  0,
-        dx12_error_e_failed_to_get_debug_interface       = -1,
-        dx12_error_e_failed_to_create_dxgi_factory       = -2,
-        dx12_error_e_failed_to_find_warp_adapter         = -3,
-        dx12_error_e_failed_to_find_adapter              = -4,
-        dx12_error_e_failed_to_create_device             = -5,
-        dx12_error_e_failed_to_query_device              = -6,
-        dx12_error_e_failed_to_create_command_queue      = -7,
-        dx12_error_e_failed_to_create_swap_chain         = -8,
-        dx12_error_e_failed_to_create_rtv_heap           = -9,
-        dx12_error_e_failed_to_get_buffer_for_swap_chain = -10,
-        dx12_error_e_failed_to_create_command_allocator  = -11,
-        dx12_error_e_failed_to_create_command_list       = -12,
-        dx12_error_e_failed_to_create_fence              = -13,
-        dx12_error_e_failed_to_create_fence_event        = -14
+        dx12_error_e_context_invalid                     = -1,
+        dx12_error_e_failed_to_get_debug_interface       = -2,
+        dx12_error_e_failed_to_create_dxgi_factory       = -3,
+        dx12_error_e_failed_to_find_warp_adapter         = -4,
+        dx12_error_e_failed_to_find_adapter              = -5,
+        dx12_error_e_failed_to_create_device             = -6,
+        dx12_error_e_failed_to_query_device              = -7,
+        dx12_error_e_failed_to_create_command_queue      = -8,
+        dx12_error_e_failed_to_create_swap_chain         = -9,
+        dx12_error_e_failed_to_create_rtv_heap           = -10,
+        dx12_error_e_failed_to_get_buffer_for_swap_chain = -11,
+        dx12_error_e_failed_to_create_command_allocator  = -12,
+        dx12_error_e_failed_to_create_command_list       = -13,
+        dx12_error_e_failed_to_create_fence              = -14,
+        dx12_error_e_failed_to_create_fence_event        = -15,
+        dx12_error_e_failed_to_resize_buffers            = -16
     };
 
     struct dx12_context {
@@ -95,6 +99,7 @@ namespace sld {
         dx12_error_s32          error;
         dx12_b32                use_warp;
         dx12_b32                is_initialized;
+        dx12_color_f32          clear_color;
     };
 
     SLD_DX12_API dx12_b32
@@ -108,10 +113,12 @@ namespace sld {
         const dx12_u32    back_buffer_count,
         const dx12_b32    use_warp
     );
-   
-    SLD_DX12_API dx12_b32  dx12_shutdown             (dx12_context* ctx);
-    SLD_DX12_API dx12_void dx12_update_viewport      (dx12_context* ctx, const dx12_u32 x, const dx12_u32 y, const dx12_u32 width, const dx12_u32 height);
-    SLD_DX12_API dx12_void dx12_set_clear_color_rgba (dx12_context* ctx, const dx12_u32 hex_rgba);
+
+    SLD_DX12_API dx12_b32  dx12_shutdown            (dx12_context* ctx);
+    SLD_DX12_API dx12_b32  dx12_validate            (dx12_context* ctx);
+    SLD_DX12_API dx12_void dx12_update_viewport     (dx12_context* ctx, const dx12_u32 x, const dx12_u32 y, const dx12_u32 width, const dx12_u32 height);
+    SLD_DX12_API dx12_void dx12_set_clear_color_u32 (dx12_context* ctx, const dx12_color_u32 hex_rgba);
+    SLD_DX12_API dx12_void dx12_set_clear_color_f32 (dx12_context* ctx, const f32 r, const f32 g, const f32 b, const f32 a);
 }
 
 #endif //SLD_DX12_HPP

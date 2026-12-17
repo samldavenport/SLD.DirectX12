@@ -535,6 +535,46 @@ namespace sld {
         return(TRUE);
     }
 
+    SLD_DX12_API dx12_b32
+    dx12_validate(
+        dx12_context* ctx) {
+
+        assert(ctx);
+
+        dx12_b32 is_valid = true;
+        is_valid &= (ctx->device              != NULL);
+        is_valid &= (ctx->command_queue       != NULL);
+        is_valid &= (ctx->swap_chain          != NULL);
+        is_valid &= (ctx->command_list        != NULL);
+        is_valid &= (ctx->rtv_descriptor_heap != NULL);
+        is_valid &= (ctx->fence               != NULL);
+        is_valid &= (_is_debug ? ctx->debug      != NULL : TRUE);
+        is_valid &= (_is_debug ? ctx->info_queue != NULL : TRUE);
+        is_valid &= (ctx->fence_event         != NULL);
+        is_valid &= (ctx->rtv_descriptor_size != 0);
+        is_valid &= (ctx->back_buffer_index   < ctx->back_buffer_count);
+        is_valid &= (ctx->back_buffer_count   <= DX12_BACK_BUFFER_MAX);
+        is_valid &= (ctx->back_buffer_count   >= DX12_BACK_BUFFER_MIN);
+        is_valid &= (ctx->viewport_width      != 0);
+        is_valid &= (ctx->viewport_height     != 0);
+        is_valid &= (ctx->is_initialized      == TRUE);
+   
+        for (
+            dx12_u32 i_resource = 0;
+                     i_resource < ctx->back_buffer_count;
+                   ++i_resource) {
+
+            is_valid &= (ctx->back_buffer_array       [i_resource] != NULL);
+            is_valid &= (ctx->command_allocator_array [i_resource] != NULL);
+        }
+
+        ctx->error = is_valid 
+            ? dx12_error_e_context_invalid
+            : dx12_error_e_none; 
+
+        return(is_valid);
+    }
+
     SLD_DX12_API dx12_void
     dx12_update_viewport(
         dx12_context*  ctx,
@@ -542,13 +582,102 @@ namespace sld {
         const dx12_u32 y,
         const dx12_u32 width,
         const dx12_u32 height) {
-    
+
+        if (!dx12_validate(ctx)) return;
+        assert(width  != 0);
+        assert(height != 0);
+
+        ctx->viewport_x = x;
+        ctx->viewport_y = y;
+
+        const bool size_changed = (
+            ctx->viewport_width  != width &&
+            ctx->viewport_height != height
+        );
+
+        ctx->viewport_width  = width;
+        ctx->viewport_height = height;
+
+        //------------------
         // 1.) flush
-        // 2.) release back buffer array entries
-        // 3.) reset frame fence values
-        // 4.) call resize buffers
+        //------------------
+
+        dx12_flush(ctx);
+        
+        for (
+            dx12_u32 i_resource = 0;
+                     i_resource < ctx->back_buffer_count;
+                   ++i_resource) {
+
+            //------------------
+            // 2.) release back buffer array entries
+            //------------------
+        
+            auto& buffer = ctx->back_buffer_array[i_resource];
+            if (buffer) {
+                buffer->Release();
+                buffer = NULL;
+            }
+
+            //------------------
+            // 3.) reset frame fence values
+            //------------------
+
+            ctx->frame_fence_value_array[i_resource] = ctx->fence_value;
+        }
+
+        //------------------
+        // 4.) resize buffers
+        //------------------
+
+        auto& ctx_swap_chain = ctx->swap_chain;
+       
+        DXGI_SWAP_CHAIN_DESC1 swap_chain_desc;
+        ctx_swap_chain->GetDesc1(&swap_chain_desc);
+       
+        // resize the buffers using the same flags and format
+        const HRESULT result = ctx_swap_chain->ResizeBuffers(
+            ctx->back_buffer_count,
+            ctx->viewport_width,
+            ctx->viewport_height,
+            DXGI_FORMAT_UNKNOWN,        
+            swap_chain_desc.Flags
+        );     
+
+        if (FAILED(result)) {
+            ctx->error = dx12_error_e_failed_to_resize_buffers;
+            return;
+        }
+
+        //------------------
         // 5.) re-read back buffer index, then redo init step 8
-        //
-        // resize is not needed if only x/y changes
+        //------------------
+
+        ctx->back_buffer_index = ctx_swap_chain->GetCurrentBackBufferIndex();
+
+        const dx12_b32 did_create_buffers = dx12_create_back_buffer_rtvs(ctx);
+        if (!did_create_buffers) {
+            ctx->error = dx12_error_e_failed_to_get_buffer_for_swap_chain;
+        }
+    }
+    
+    SLD_DX12_API dx12_void
+    dx12_set_clear_color_u32(
+        dx12_context*        ctx,
+        const dx12_color_u32 hex_rgba) {
+
+        if (!dx12_validate(ctx)) return;
+
+        ctx->clear_color = dx12_color_f32(hex_rgba.hex); 
+    }
+
+    SLD_DX12_API dx12_void
+    dx12_set_clear_color_f32(
+        dx12_context*        ctx,
+        const dx12_color_f32 color_f32) {
+
+        if (!dx12_validate(ctx)) return;
+
+        ctx->clear_color = color_f32;
     }
 }
