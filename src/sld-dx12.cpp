@@ -55,6 +55,50 @@ namespace sld {
         return(TRUE);
     }
 
+    SLD_DX12_INLINE dx12_u64
+    dx12_signal_fence(
+        dx12_context* ctx) {
+
+        const dx12_u64 fence_value_for_signal = ++ctx->fence_value;
+
+        auto& cmd_queue = ctx->command_queue;
+        auto& fence     = ctx->fence;
+
+        const HRESULT result = cmd_queue->Signal(
+            fence,
+            fence_value_for_signal
+        );
+
+        assert(SUCCEEDED(result));
+
+        return(fence_value_for_signal);
+    }
+
+    SLD_DX12_INLINE dx12_void
+    dx12_wait_for_fence_value(
+        dx12_context*  ctx,
+        const dx12_u64 value) {
+
+        auto& fence = ctx->fence;
+
+        if (fence->GetCompletedValue() < value) {
+
+            const HRESULT result = fence->SetEventOnCompletion(value, ctx->fence_event);
+            assert(SUCCEEDED(result));
+
+            WaitForSingleObject(ctx->fence_event, INFINITE); 
+        }
+    }
+
+    SLD_DX12_INLINE dx12_void
+    dx12_flush(
+        dx12_context* ctx) {
+
+        const dx12_u64 fence_value = dx12_signal_fence(ctx);
+
+        dx12_wait_for_fence_value(ctx, fence_value);
+    }
+
     SLD_DX12_API dx12_b32 
     dx12_initialize(
         dx12_context*     ctx,
@@ -86,6 +130,7 @@ namespace sld {
         ctx->viewport_height   = viewport_height;
         ctx->back_buffer_count = back_buffer_count;
         ctx->use_warp          = use_warp;
+        ctx->fence_value       = 0;
         dx12_u32 dxgi_factory_flags = 0;
 
         //------------------
@@ -335,18 +380,78 @@ namespace sld {
         // 9.)  command allocators
         //------------------
 
+        for (
+            dx12_u32 i_alctr = 0;
+                     i_alctr < back_buffer_count;
+                   ++i_alctr) {
+
+            auto& alctr = ctx->command_allocator_array[i_alctr];
+
+            result = device->CreateCommandAllocator(
+                D3D12_COMMAND_LIST_TYPE_DIRECT,
+                IID_PPV_ARGS(&alctr)
+            );
+        
+            if (FAILED(result)) {
+                ctx->error = dx12_error_e_failed_to_create_command_allocator;
+                dx12_shutdown(ctx);
+                return(FALSE);
+            }
+        }
+
         //------------------
         // 10.) command list
         //------------------
+     
+        auto& cmd_list  = ctx->command_list;        
+
+        result = device->CreateCommandList1(
+            0,
+            D3D12_COMMAND_LIST_TYPE_DIRECT,
+            D3D12_COMMAND_LIST_FLAG_NONE,
+            IID_PPV_ARGS(&cmd_list)
+        );
+
+        if (FAILED(result)) {
+            ctx->error = dx12_error_e_failed_to_create_command_list;
+            dx12_shutdown(ctx);
+            return(FALSE);
+        }
 
         //------------------
         // 11.) fence and event
         //------------------
 
+        auto& fence = ctx->fence;
+
+        result = device->CreateFence(
+            0,
+            D3D12_FENCE_FLAG_NONE,
+            IID_PPV_ARGS(&fence)
+        );
+
+        if (FAILED(result)) {
+            ctx->error = dx12_error_e_failed_to_create_fence;
+            dx12_shutdown(ctx);
+            return(FALSE);
+        }
+
+        auto& fence_event = ctx->fence_event;
+
+        fence_event = CreateEvent(NULL, FALSE, FALSE, NULL);
+
+        if (fence_event == NULL) {
+            ctx->error = dx12_error_e_failed_to_create_fence_event;
+            dx12_shutdown(ctx);
+            return(FALSE);
+        }
+
         //------------------
         // 12.) initialized = true
         //------------------
 
+        // fucking finally...
+        ctx->is_initialized = true;
         return(TRUE);
     }
    
@@ -356,14 +461,32 @@ namespace sld {
       
         assert(ctx);
 
+        //------------------
         // 1.) flush
+        //------------------
+        
+        const dx12_b32 should_flush = (
+            ctx->command_queue &&
+            ctx->fence         &&
+            ctx->fence_event
+        );
+        if (should_flush) dx12_flush(ctx);
+
+        //------------------
         // 2.) close fence event
+        //------------------
+
+        if (ctx->fence_event) CloseHandle(ctx->fence_event);
+        ctx->fence_event = NULL;
 
         //------------------
         // 3.) Release resources 
         //------------------
 
         // cache the pointers 
+        auto& ctx_fence      = ctx->fence;
+        auto& ctx_cmd_list   = ctx->command_list;
+        auto& ctx_allocators = ctx->command_allocator_array;
         auto& ctx_buffers    = ctx->back_buffer_array;
         auto& ctx_desc_heap  = ctx->rtv_descriptor_heap;
         auto& ctx_swap_chain = ctx->swap_chain;
@@ -373,12 +496,19 @@ namespace sld {
         auto& ctx_debug      = ctx->debug;
       
         // release everything that was initialized, in reverse order
+        if (ctx_fence)       ctx_fence->Release();
+        if (ctx_cmd_list) ctx_cmd_list->Release();
         for (
-            dx12_u32 i_buffer = 0;
-                     i_buffer < DX12_BACK_BUFFER_MAX;
-                   ++i_buffer) {
+            dx12_u32 i_resource = 0;
+                     i_resource < DX12_BACK_BUFFER_MAX;
+                   ++i_resource) {
 
-            auto& buffer = ctx_buffers[i_buffer];
+            auto& alctr  = ctx_allocators [i_resource]; 
+            auto& buffer = ctx_buffers    [i_resource];
+            if (alctr) {
+                alctr->Release();
+                alctr = NULL;
+            }
             if (buffer) {
                 buffer->Release();
                 buffer = NULL;
@@ -392,6 +522,8 @@ namespace sld {
         if (ctx_debug)           ctx_debug->Release();
 
         // set pointers and initialization to null
+        ctx_fence           = NULL;
+        ctx_cmd_list        = NULL;
         ctx_desc_heap       = NULL;
         ctx_swap_chain      = NULL;
         ctx_cmd_queue       = NULL;

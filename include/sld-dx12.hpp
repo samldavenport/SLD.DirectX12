@@ -20,6 +20,7 @@
 #   define SLD_DX12_API __declspec(dllimport)
 #endif
 # define SLD_DX12_INLINE static inline
+
 // source: https://www.3dgep.com/learning-directx-12-1/
 
 namespace sld {
@@ -63,7 +64,11 @@ namespace sld {
         dx12_error_e_failed_to_create_command_queue      = -7,
         dx12_error_e_failed_to_create_swap_chain         = -8,
         dx12_error_e_failed_to_create_rtv_heap           = -9,
-        dx12_error_e_failed_to_get_buffer_for_swap_chain = -10
+        dx12_error_e_failed_to_get_buffer_for_swap_chain = -10,
+        dx12_error_e_failed_to_create_command_allocator  = -11,
+        dx12_error_e_failed_to_create_command_list       = -12,
+        dx12_error_e_failed_to_create_fence              = -13,
+        dx12_error_e_failed_to_create_fence_event        = -14
     };
 
     struct dx12_context {
