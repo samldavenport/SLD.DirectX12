@@ -126,15 +126,8 @@ namespace sld {
     SLD_DX12_API dx12_void dx12_set_clear_color_u32 (dx12_context* ctx, const dx12_color_u32 hex_rgba);
     SLD_DX12_API dx12_void dx12_set_clear_color_f32 (dx12_context* ctx, const f32 r, const f32 g, const f32 b, const f32 a);
     SLD_DX12_API dx12_b32  dx12_render_frame        (dx12_context* ctx);
-
-    // dx12_render_frame split in two, so commands can be recorded in between:
-    // begin resets ctx->command_list, clears the back buffer and binds it as the render target
-    // end closes and submits the command list, then presents
     SLD_DX12_API dx12_b32  dx12_frame_begin         (dx12_context* ctx);
     SLD_DX12_API dx12_b32  dx12_frame_end           (dx12_context* ctx);
-
-    // blocks until the gpu has finished everything submitted so far,
-    // e.g. before releasing resources it may still be using
     SLD_DX12_API dx12_void dx12_wait_for_gpu        (dx12_context* ctx);
 }
 
