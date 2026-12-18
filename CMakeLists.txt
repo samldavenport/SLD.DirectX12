@@ -30,6 +30,12 @@ target_include_directories(sld_dx12
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
+# put directx-headers' include/directx folder on the path ahead of the windows sdk,
+# so a bare <d3d12.h> (e.g. from imgui_impl_dx12.h) finds the newer header that
+# d3dx12.h needs, no matter which header a consumer includes first
+get_target_property(DIRECTX_HEADERS_INCLUDE_DIR Microsoft::DirectX-Headers INTERFACE_INCLUDE_DIRECTORIES)
+target_include_directories(sld_dx12 BEFORE PUBLIC ${DIRECTX_HEADERS_INCLUDE_DIR}/directx)
+
 # sld-dx12.hpp includes the d3d12/dxgi headers, so consumers need them too
 target_link_libraries(sld_dx12
     PUBLIC

@@ -55,6 +55,9 @@ namespace sld {
     inline constexpr dx12_u32 DX12_BACK_BUFFER_MIN = 2;
     inline constexpr dx12_u32 DX12_BACK_BUFFER_MAX = 3;
 
+    // the swap chain's back buffer format, which pipelines drawing to it (like imgui's) need
+    inline constexpr DXGI_FORMAT DX12_BACK_BUFFER_FORMAT = DXGI_FORMAT_R8G8B8A8_UNORM;
+
     enum dx12_error_e_ {
         dx12_error_e_none                                =  0,
         dx12_error_e_context_invalid                     = -1,
@@ -123,6 +126,9 @@ namespace sld {
     SLD_DX12_API dx12_void dx12_set_clear_color_u32 (dx12_context* ctx, const dx12_color_u32 hex_rgba);
     SLD_DX12_API dx12_void dx12_set_clear_color_f32 (dx12_context* ctx, const f32 r, const f32 g, const f32 b, const f32 a);
     SLD_DX12_API dx12_b32  dx12_render_frame        (dx12_context* ctx);
+    SLD_DX12_API dx12_b32  dx12_frame_begin         (dx12_context* ctx);
+    SLD_DX12_API dx12_b32  dx12_frame_end           (dx12_context* ctx);
+    SLD_DX12_API dx12_void dx12_wait_for_gpu        (dx12_context* ctx);
 }
 
 #endif //SLD_DX12_HPP

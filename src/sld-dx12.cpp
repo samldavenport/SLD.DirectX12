@@ -287,7 +287,7 @@ namespace sld {
         sld_zero_struct(swap_chain_desc);
         swap_chain_desc.Width       = viewport_width;
         swap_chain_desc.Height      = viewport_height;
-        swap_chain_desc.Format      = DXGI_FORMAT_R8G8B8A8_UNORM;
+        swap_chain_desc.Format      = DX12_BACK_BUFFER_FORMAT;
         swap_chain_desc.SampleDesc  = {1,0};
         swap_chain_desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
         swap_chain_desc.Scaling     = DXGI_SCALING_STRETCH;
@@ -686,13 +686,19 @@ namespace sld {
     dx12_render_frame(
         dx12_context* ctx) {
 
+        if (!dx12_frame_begin(ctx)) return(FALSE);
+        return(dx12_frame_end(ctx));
+    }
+
+    SLD_DX12_API dx12_b32
+    dx12_frame_begin(
+        dx12_context* ctx) {
+
         if (!dx12_validate(ctx)) return(FALSE);
         ctx->error = dx12_error_e_none;
 
         // cache the pointers
-        auto& ctx_cmd_queue    = ctx->command_queue;
         auto& ctx_cmd_list     = ctx->command_list;
-        auto& ctx_swap_chain   = ctx->swap_chain;
         auto& ctx_rtv_heap     = ctx->rtv_descriptor_heap;
         auto& ctx_allocators   = ctx->command_allocator_array;
         auto& ctx_buffers      = ctx->back_buffer_array;
@@ -742,7 +748,48 @@ namespace sld {
         );
 
         //------------------
-        // 5.) render target -> present
+        // 5.) bind the back buffer, viewport and scissor for whatever draws next
+        //------------------
+
+        ctx_cmd_list->OMSetRenderTargets(1, &rtv_handle, FALSE, NULL);
+
+        const CD3DX12_VIEWPORT viewport(
+            (FLOAT)ctx->viewport_x,
+            (FLOAT)ctx->viewport_y,
+            (FLOAT)ctx->viewport_width,
+            (FLOAT)ctx->viewport_height
+        );
+        const CD3DX12_RECT scissor(
+            (LONG)ctx->viewport_x,
+            (LONG)ctx->viewport_y,
+            (LONG)(ctx->viewport_x + ctx->viewport_width),
+            (LONG)(ctx->viewport_y + ctx->viewport_height)
+        );
+        ctx_cmd_list->RSSetViewports    (1, &viewport);
+        ctx_cmd_list->RSSetScissorRects (1, &scissor);
+
+        return(ctx->error == dx12_error_e_none);
+    }
+
+    SLD_DX12_API dx12_b32
+    dx12_frame_end(
+        dx12_context* ctx) {
+
+        if (!dx12_validate(ctx)) return(FALSE);
+        ctx->error = dx12_error_e_none;
+
+        // cache the pointers
+        auto& ctx_cmd_queue    = ctx->command_queue;
+        auto& ctx_cmd_list     = ctx->command_list;
+        auto& ctx_swap_chain   = ctx->swap_chain;
+        auto& ctx_buffers      = ctx->back_buffer_array;
+        auto& ctx_fence_values = ctx->frame_fence_value_array;
+
+        const dx12_u32 frame_index = ctx->back_buffer_index;
+        auto&          back_buffer = ctx_buffers [frame_index];
+
+        //------------------
+        // 1.) render target -> present
         //------------------
 
         const D3D12_RESOURCE_BARRIER to_present = CD3DX12_RESOURCE_BARRIER::Transition(
@@ -753,7 +800,7 @@ namespace sld {
         ctx_cmd_list->ResourceBarrier(1, &to_present);
 
         //------------------
-        // 6.) close and submit
+        // 2.) close and submit
         //------------------
 
         HRESULT result = ctx_cmd_list->Close();
@@ -769,7 +816,7 @@ namespace sld {
         ctx_fence_values[frame_index] = dx12_signal_fence(ctx);
 
         //------------------
-        // 7.) present and move to the next back buffer
+        // 3.) present and move to the next back buffer
         //------------------
 
         // sync interval 1: wait for vsync
@@ -788,5 +835,13 @@ namespace sld {
         ctx->back_buffer_index = ctx_swap_chain->GetCurrentBackBufferIndex();
 
         return(ctx->error == dx12_error_e_none);
+    }
+
+    SLD_DX12_API dx12_void
+    dx12_wait_for_gpu(
+        dx12_context* ctx) {
+
+        if (!dx12_validate(ctx)) return;
+        dx12_flush(ctx);
     }
 }
