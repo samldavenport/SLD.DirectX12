@@ -1,6 +1,7 @@
 #ifndef SLD_DX12_HPP
 #define SLD_DX12_HPP
 
+#include "d3d12.h"
 #ifndef WIN32_LEAN_AND_MEAN
 #   define WIN32_LEAN_AND_MEAN
 #endif 
@@ -37,6 +38,7 @@ namespace sld {
     using dx12_descriptor_heap   = ID3D12DescriptorHeap;
     using dx12_debug             = ID3D12Debug;
     using dx12_info_queue        = ID3D12InfoQueue;
+    using dx12_pipeline_state    = ID3D12PipelineState;
 
     using dx12_b32       = BOOL;
     using dx12_s16       = INT16;
