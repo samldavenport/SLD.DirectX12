@@ -3,7 +3,6 @@
 #include <directx/d3d12.h>
 #include <directx/dxgiformat.h>
 
-
 namespace sld {
 
 #if defined(_DEBUG)
@@ -843,5 +842,58 @@ namespace sld {
 
         if (!dx12_validate(ctx)) return;
         dx12_flush(ctx);
+    }
+   
+    // NOTE(SLD): as a general purpose library, the 
+    // layout should be configurable by the calling
+    // function
+    SLD_DX12_API dx12_b32
+    dx12_create_root_signature(
+        dx12_context* ctx) {
+        
+        assert(ctx);
+        assert(ctx->device);
+        assert(ctx->is_initialized);
+
+        auto& device         = ctx->device;
+        auto& root_signature = ctx->root_signature;
+
+        // set the descriptor
+        D3D12_ROOT_SIGNATURE_DESC desc;
+        sld_zero_struct(desc);
+        desc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
+
+        // serialize the root signature
+        dx12_blob* signature_blob = NULL;
+        dx12_blob* error_blob     = NULL;
+        HRESULT    result         = D3D12SerializeRootSignature(
+            &desc,
+            D3D_ROOT_SIGNATURE_VERSION_1,
+            &signature_blob,
+            &error_blob
+        );
+
+        if (FAILED(result)) {
+            if (signature_blob) signature_blob->Release();
+            if (error_blob)         error_blob->Release();
+            ctx->error = dx12_error_e_failed_to_serialize_root_signature;
+            return(FALSE);
+        }
+
+        // create the root signature
+        result = device->CreateRootSignature(
+            0,
+            signature_blob->GetBufferPointer(),
+            signature_blob->GetBufferSize(),
+            IID_PPV_ARGS(&root_signature)
+        );
+        if (FAILED(result)) {
+            if (signature_blob) signature_blob->Release();
+            if (error_blob)         error_blob->Release();
+            ctx->error = dx12_error_e_failed_to_create_root_signature;
+            return(FALSE);
+        }   
+
+        return(TRUE);
     }
 }

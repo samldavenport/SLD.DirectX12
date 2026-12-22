@@ -2,6 +2,7 @@
 #define SLD_DX12_HPP
 
 #include "d3d12.h"
+#include "d3dcommon.h"
 #ifndef WIN32_LEAN_AND_MEAN
 #   define WIN32_LEAN_AND_MEAN
 #endif 
@@ -39,6 +40,8 @@ namespace sld {
     using dx12_debug             = ID3D12Debug;
     using dx12_info_queue        = ID3D12InfoQueue;
     using dx12_pipeline_state    = ID3D12PipelineState;
+    using dx12_root_signature    = ID3D12RootSignature;
+    using dx12_blob              = ID3DBlob;
 
     using dx12_b32       = BOOL;
     using dx12_s16       = INT16;
@@ -80,7 +83,10 @@ namespace sld {
         dx12_error_e_failed_to_resize_buffers            = -16,
         dx12_error_e_failed_to_close_command_list        = -17,
         dx12_error_e_failed_to_present                   = -18,
-        dx12_error_e_device_removed                      = -19
+        dx12_error_e_device_removed                      = -19,
+        dx12_error_e_failed_to_serialize_root_signature  = -20,
+        dx12_error_e_failed_to_create_root_signature     = -21
+
     };
 
     struct dx12_context {
@@ -92,10 +98,11 @@ namespace sld {
         dx12_fence*             fence;
         dx12_debug*             debug;
         dx12_info_queue*        info_queue;
-        dx12_handle             fence_event;
-        dx12_u64                fence_value;
         dx12_resource*          back_buffer_array       [DX12_BACK_BUFFER_MAX];
         dx12_command_allocator* command_allocator_array [DX12_BACK_BUFFER_MAX];
+        dx12_root_signature*    root_signature;
+        dx12_handle             fence_event;
+        dx12_u64                fence_value;
         dx12_u64                frame_fence_value_array [DX12_BACK_BUFFER_MAX];
         dx12_u32                rtv_descriptor_size;
         dx12_u32                back_buffer_index;
@@ -122,15 +129,16 @@ namespace sld {
         const dx12_b32    use_warp
     );
 
-    SLD_DX12_API dx12_b32  dx12_shutdown            (dx12_context* ctx);
-    SLD_DX12_API dx12_b32  dx12_validate            (dx12_context* ctx);
-    SLD_DX12_API dx12_b32  dx12_update_viewport     (dx12_context* ctx, const dx12_u32 x, const dx12_u32 y, const dx12_u32 width, const dx12_u32 height);
-    SLD_DX12_API dx12_void dx12_set_clear_color_u32 (dx12_context* ctx, const dx12_color_u32 hex_rgba);
-    SLD_DX12_API dx12_void dx12_set_clear_color_f32 (dx12_context* ctx, const f32 r, const f32 g, const f32 b, const f32 a);
-    SLD_DX12_API dx12_b32  dx12_render_frame        (dx12_context* ctx);
-    SLD_DX12_API dx12_b32  dx12_frame_begin         (dx12_context* ctx);
-    SLD_DX12_API dx12_b32  dx12_frame_end           (dx12_context* ctx);
-    SLD_DX12_API dx12_void dx12_wait_for_gpu        (dx12_context* ctx);
+    SLD_DX12_API dx12_b32  dx12_shutdown              (dx12_context* ctx);
+    SLD_DX12_API dx12_b32  dx12_validate              (dx12_context* ctx);
+    SLD_DX12_API dx12_b32  dx12_update_viewport       (dx12_context* ctx, const dx12_u32 x, const dx12_u32 y, const dx12_u32 width, const dx12_u32 height);
+    SLD_DX12_API dx12_void dx12_set_clear_color_u32   (dx12_context* ctx, const dx12_color_u32 hex_rgba);
+    SLD_DX12_API dx12_void dx12_set_clear_color_f32   (dx12_context* ctx, const f32 r, const f32 g, const f32 b, const f32 a);
+    SLD_DX12_API dx12_b32  dx12_render_frame          (dx12_context* ctx);
+    SLD_DX12_API dx12_b32  dx12_frame_begin           (dx12_context* ctx);
+    SLD_DX12_API dx12_b32  dx12_frame_end             (dx12_context* ctx);
+    SLD_DX12_API dx12_void dx12_wait_for_gpu          (dx12_context* ctx);
+    SLD_DX12_API dx12_b32  dx12_create_root_signature (dx12_context* ctx);
 }
 
 #endif //SLD_DX12_HPP
