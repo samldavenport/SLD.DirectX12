@@ -23,6 +23,8 @@
 #endif
 # define SLD_DX12_INLINE static inline
 
+#define SLD_DX12_INPUT_ELEMENT_MAX 8
+
 // source: https://www.3dgep.com/learning-directx-12-1/
 
 namespace sld {
@@ -43,19 +45,20 @@ namespace sld {
     using dx12_root_signature    = ID3D12RootSignature;
     using dx12_blob              = ID3DBlob;
 
-    using dx12_b32       = BOOL;
-    using dx12_s16       = INT16;
-    using dx12_s32       = INT32;
-    using dx12_s64       = INT64;
-    using dx12_u16       = UINT16;
-    using dx12_u32       = UINT32;
-    using dx12_u64       = UINT64;
-    using dx12_f32       = FLOAT;
-    using dx12_f64       = DOUBLE;
-    using dx12_void      = VOID;
-    using dx12_error_s32 = s32;
-    using dx12_color_f32 = color_rgba_f32;
-    using dx12_color_u32 = color_rgba_u32;
+    using dx12_b32           = BOOL;
+    using dx12_s16           = INT16;
+    using dx12_s32           = INT32;
+    using dx12_s64           = INT64;
+    using dx12_u16           = UINT16;
+    using dx12_u32           = UINT32;
+    using dx12_u64           = UINT64;
+    using dx12_f32           = FLOAT;
+    using dx12_f64           = DOUBLE;
+    using dx12_void          = VOID;
+    using dx12_error_s32     = s32;
+    using dx12_color_f32     = color_rgba_f32;
+    using dx12_color_u32     = color_rgba_u32;
+    using dx12_data_type_u32 = u32;
 
     inline constexpr dx12_u32 DX12_BACK_BUFFER_MIN = 2;
     inline constexpr dx12_u32 DX12_BACK_BUFFER_MAX = 3;
@@ -86,7 +89,13 @@ namespace sld {
         dx12_error_e_device_removed                      = -19,
         dx12_error_e_failed_to_serialize_root_signature  = -20,
         dx12_error_e_failed_to_create_root_signature     = -21
+    };
 
+    enum dx12_data_type_e {
+        dx12_data_type_e_float_x1 = 0,
+        dx12_data_type_e_float_x2 = 1,
+        dx12_data_type_e_float_x3 = 2,
+        dx12_data_type_e_float_x4 = 3,
     };
 
     struct dx12_context {
@@ -117,6 +126,20 @@ namespace sld {
         dx12_color_f32          clear_color;
     };
 
+    struct dx12_shader_bytecode {
+        memory shader_vertex;        
+        memory shader_hull;
+        memory shader_domain;
+        memory shader_geometry;
+        memory shader_pixel;
+    };
+
+    struct dx12_input_data_types {
+        dx12_data_type_u32 types[SLD_DX12_INPUT_ELEMENT_MAX];
+        char*              names[SLD_DX12_INPUT_ELEMENT_MAX];        
+        u32                count; 
+    };
+
     SLD_DX12_API dx12_b32
     dx12_initialize(
         dx12_context*     ctx,
@@ -139,6 +162,13 @@ namespace sld {
     SLD_DX12_API dx12_b32  dx12_frame_end             (dx12_context* ctx);
     SLD_DX12_API dx12_void dx12_wait_for_gpu          (dx12_context* ctx);
     SLD_DX12_API dx12_b32  dx12_create_root_signature (dx12_context* ctx);
+
+    SLD_DX12_API dx12_pipeline_state*
+    dx12_create_graphics_pipeline_state(
+        dx12_context*                ctx,
+        const dx12_shader_bytecode*  shader_bytecode,
+        const dx12_input_data_types* input_data_types
+    );
 }
 
 #endif //SLD_DX12_HPP
